@@ -15,7 +15,10 @@ import java.nio.ByteBuffer;
 /**
  * Checks the strict ABI layout before decoding verifier output. Each dynamic value must occupy the
  * next contiguous region of the return, so decoding work and allocation stay proportional to the
- * encoded size.
+ * encoded size. Nonempty arrays of zero-width values are rejected because their element count
+ * can grow without increasing the encoded size.
+ *
+ * <p>Headlong still handles value decoding, including replacement of malformed UTF-8 in strings.
  */
 final class ClprAbiReturnDecoder {
     private static final int WORD_BYTES = 32;
@@ -95,7 +98,7 @@ final class ClprAbiReturnDecoder {
         int tail = checkedEnd(buffer, data, (long) length * elementHeadSize);
         if (element.isDynamic()) {
             for (int head = data, i = 0; i < length; i++, head += elementHeadSize) {
-                // Dynamic array element offsets are relative to the data after the length word.
+                // Array element offsets are relative to the first element head.
                 requireOffset(buffer, head, tail - data);
                 tail = dynamicEnd(element, buffer, tail);
             }
